@@ -75,9 +75,21 @@ Build an Android Flutter application with a lookup view and a Student Profile vi
 - Perform an early live integration check using locally supplied 42 application credentials to confirm that the API grants access to completed evaluations performed and exposes a reliable count. The documented endpoint is sign-in gated, so this access cannot be assumed from the public documentation alone. Also validate the real profile and project response shapes before finalizing mapping.
 - On an Android emulator or device, manually verify the two-view flow, back navigation, image fallback, readable progress bars, and layout on a compact and a larger screen. Human evaluation is the project's final acceptance method.
 
+## CI/CD Decisions
+
+- The source repository is hosted on GitHub. Automation uses GitHub Actions.
+- Every push and pull request to `main` runs a CI job that installs Flutter 3.47.2 (stable), the version already used by the project, caches the pub packages, and runs `flutter analyze`, `dart format --output=none --set-exit-if-changed .`, and `flutter test`.
+- Automated tests use the HTTP transport seam and do not need 42 credentials or live access to the 42 API.
+- `main` is a protected branch. A pull request can be merged only after the CI job succeeds.
+- A separate build job produces a debug or profile APK and stores it as a workflow artifact. That job writes `.env` from GitHub Secrets at build time. Secrets are never committed and are never printed in logs.
+- Pushing a semantic version tag matching `v*.*.*` starts the CD job. It builds a release APK, signs it with an upload keystore provided as a base64-encoded GitHub Secret plus password and alias secrets, sets the version name and version number from the tag, and publishes the APK on a GitHub Release for that tag.
+- The keystore and `key.properties` are ignored by Git. A non-secret example documents the local signing setup.
+- A release APK contains the 42 application secret, as recorded in ADR-0001. Confirm before the first public release whether GitHub Releases stay on a private repository or a public release includes a note that the packaged secret is extractable.
+
 ## Out of Scope
 
 - iOS, web, and desktop delivery.
+- Play Store publication.
 - A backend service, 42 user sign-in, and data synchronization to a local account.
 - Partial-name search, autocomplete, recent searches, and search history.
 - Phone number, email, wallet, correction points, historical locations, and individual evaluation records.
@@ -88,4 +100,4 @@ Build an Android Flutter application with a lookup view and a Student Profile vi
 
 - The PRD requires the latest available 42 API version and a defense of dependency choices. Check the available API version and development tool versions when implementation begins.
 - Access to the completed-evaluations-as-corrector endpoint with a basic application token remains an integration risk. Validate it early with real credentials. If it is denied, the Evaluation Count requirement needs a new product or authorization decision before the spec can be considered fully implemented.
-- `.env` prevents committing credentials; it does not make an APK containing the application secret confidential. The intended distribution is source with local credential setup, as recorded in ADR-0001.
+- `.env` prevents committing credentials; it does not make an APK containing the application secret confidential. The intended evaluation path remains source with local credential setup, as recorded in ADR-0001. Signed APKs published from CI inherit the same caveat; see CI/CD Decisions.
